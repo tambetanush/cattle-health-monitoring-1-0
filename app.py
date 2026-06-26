@@ -82,7 +82,7 @@ try:
     calf_label_encoder = joblib.load(MODELS_DIR / "calf_labelencoder.joblib")
     
     cow_model = joblib.load(MODELS_DIR / "BovisTechNet.joblib")
-    cow_label_encoder = joblib.load(MODELS_DIR / "cow_LabelEncoder.joblib")
+    cow_label_encoder = joblib.load(MODELS_DIR / "cow_labelencoder.joblib")
     MODEL_AVAILABLE = True
     print("✅ BovisCalfNet, BovisTechNet and LabelEncoders loaded")
 except Exception as e:
