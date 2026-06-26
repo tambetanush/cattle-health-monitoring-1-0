@@ -3,7 +3,7 @@ services:
     name: cattle-disease-dashboard
     env: python
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app
+    startCommand: gunicorn --timeout 120 app:app
     envVars:
       - key: COLAB_YOLO_URL
         value: "https://disposal-angled-selective.ngrok-free.dev"

@@ -992,23 +992,63 @@
 {% block body %}
         <!-- STATUS BAR -->
         <div class="status-bar">
-            <div class="badge {% if model_available %}ok{% else %}warn{% endif %}" id="model-badge-container">
+            <div class="badge off" id="model-badge-container">
                 <span class="badge-dot"></span>
-                MODEL: <span id="model-badge-text">{% if animal_type == 'cow' %}BovisTechNet{% else %}BovisCalfNet{% endif %}</span>
+                MODEL: <span id="model-badge-text">OFFLINE</span>
             </div>
-            <div
-                class="badge {% if yolo_available %}ok{% else %}off{% endif %}">
+            <div class="badge off" id="yolo-badge-container">
                 <span class="badge-dot"></span>
-                YOLO: {% if yolo_available %}READY{% else %}OFFLINE{% endif %}
+                YOLO: <span id="yolo-badge-text">OFFLINE</span>
             </div>
-            <div class="badge ok" id="cnn-badge">
+            <div class="badge off" id="cnn-badge-container">
                 <span class="badge-dot"></span>
-                CNN: ResNet18
+                CNN: <span id="cnn-badge-text">OFFLINE</span>
             </div>
         </div>
 
         <!-- PAGE -->
         <div class="page">
+            <!-- Google Colab Connection Settings -->
+            <div class="bg-white border border-slate-200/80 p-5 rounded-2xl shadow-sm mb-4">
+                <div class="flex items-start gap-4 mb-4">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold shrink-0">
+                        ⚙️
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 tracking-tight">Google Colab Connection Settings</h3>
+                        <p class="text-xs font-semibold text-slate-400 mt-0.5 font-sans font-medium">
+                            Enter the public URL printed by your Google Colab Ngrok tunnel to offload YOLO OBB & Ensemble Model inference.
+                            <a href="https://drive.google.com/file/d/1nVPBQoQiJKqEwVFE9pGNHM8ikCZHy7v6/view?usp=sharing" target="_blank" class="text-emerald-600 hover:text-emerald-700 underline font-bold ml-1 inline-flex items-center gap-1">
+                                🚀 Run Colab Server Notebook
+                            </a>
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-col md:flex-row gap-3 items-center">
+                    <div class="relative w-full">
+                        <input
+                            type="text"
+                            id="colab-url-input"
+                            class="w-full bg-slate-50 border border-slate-200 text-slate-700 rounded-xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                            placeholder="https://xxxx-xxxx-xxxx.ngrok-free.dev"
+                            value="{{ colab_url }}" />
+                    </div>
+                    <button
+                        id="update-colab-btn"
+                        class="px-5 py-3 text-xs font-bold text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors flex items-center gap-2 w-full md:w-auto justify-center shrink-0"
+                        onclick="updateColabUrl()">
+                        <span>⚡</span> Update Connection
+                    </button>
+                </div>
+                <div class="mt-3 text-xs flex items-center gap-2 text-slate-500 font-sans">
+                    <span>Server Status:</span>
+                    <span id="colab-connection-status" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 uppercase tracking-wider">
+                        Checking...
+                    </span>
+                    <span id="colab-details-status" class="text-slate-400 text-[10px]"></span>
+                </div>
+            </div>
+
             <!-- Mode Toggle Switcher -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between bg-white border border-slate-200/80 p-5 rounded-2xl shadow-sm mb-4 gap-4">
                 <div>
@@ -1039,10 +1079,18 @@
                 </div>
                 <div class="section-body">
                     <div class="fetch-row">
+                        <div class="flex bg-slate-100 p-1 rounded-xl shadow-inner border border-slate-200/50 shrink-0 select-none mr-1">
+                            <button id="fetch-mode-cow-btn" type="button" onclick="setFetchAnimalType('cow')" class="px-3 py-1.5 text-xs font-bold transition-all duration-200 rounded-lg">
+                                Cow
+                            </button>
+                            <button id="fetch-mode-calf-btn" type="button" onclick="setFetchAnimalType('calf')" class="px-3 py-1.5 text-xs font-bold transition-all duration-200 rounded-lg">
+                                Calf
+                            </button>
+                        </div>
                         <input
                             type="text"
                             id="cow-id-input"
-                            placeholder="Enter Cow ID or Calf ID…"
+                            placeholder="Enter Number…"
                             autocomplete="off" />
                         <button
                             class="btn btn-primary"
@@ -1068,7 +1116,6 @@
                                     <th>Y Acc</th>
                                     <th>Z Acc</th>
                                     <th>SpO₂ (%)</th>
-                                    <th>Condition</th>
                                 </tr>
                             </thead>
                             <tbody id="readings-tbody"></tbody>
@@ -1416,9 +1463,8 @@
                             </div>
                         </div>
 
-                        {% if animal_type == 'cow' %}
                         <!-- Eye -->
-                        <div class="img-card">
+                        <div class="img-card" id="img-card-eye">
                             <div class="img-card-head">
                                 <span class="img-card-title">Eye</span>
                                 <span
@@ -1445,7 +1491,6 @@
                                 </div>
                             </div>
                         </div>
-                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -1578,13 +1623,49 @@
             // ══════════════════════════════════════
             // FETCH READINGS FROM GOOGLE SHEET
             // ══════════════════════════════════════
+            let fetchAnimalType = "{{ animal_type | default('calf') }}";
+
+            function setFetchAnimalType(mode) {
+                fetchAnimalType = mode;
+                
+                const cowBtn = document.getElementById("fetch-mode-cow-btn");
+                const calfBtn = document.getElementById("fetch-mode-calf-btn");
+                const input = document.getElementById("cow-id-input");
+
+                if (mode === "cow") {
+                    cowBtn.className = "px-3 py-1.5 text-xs font-bold shadow-sm transition-all duration-200 rounded-lg bg-emerald-500 text-white";
+                    calfBtn.className = "px-3 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all duration-200 rounded-lg bg-transparent";
+                    input.placeholder = "Enter Cow Number (e.g. 45)…";
+                    
+                    // Keep main system selector in sync
+                    if (currentAnimalType !== "cow") {
+                        switchDiagnosticsMode("cow");
+                    }
+                } else {
+                    calfBtn.className = "px-3 py-1.5 text-xs font-bold shadow-sm transition-all duration-200 rounded-lg bg-emerald-500 text-white";
+                    cowBtn.className = "px-3 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all duration-200 rounded-lg bg-transparent";
+                    input.placeholder = "Enter Calf Number (e.g. 195)…";
+
+                    // Keep main system selector in sync
+                    if (currentAnimalType !== "calf") {
+                        switchDiagnosticsMode("calf");
+                    }
+                }
+            }
+
             async function fetchReadings() {
-                const cowId = document
-                    .getElementById("cow-id-input")
-                    .value.trim();
-                if (!cowId) {
+                const cowInput = document.getElementById("cow-id-input").value.trim();
+                if (!cowInput) {
                     toast("Enter a Cow/Calf ID first", "err");
                     return;
+                }
+
+                // Auto-prefix if only a number was provided
+                let cowId = cowInput;
+                const lowerInput = cowInput.toLowerCase();
+                if (!lowerInput.startsWith("cow-") && !lowerInput.startsWith("calf-")) {
+                    const prefix = fetchAnimalType === "cow" ? "COW-" : "CALF-";
+                    cowId = prefix + cowInput;
                 }
 
                 setSpinner("fetch-spinner", true);
@@ -1609,7 +1690,7 @@
                     }
 
                     renderReadingsTable(readings);
-                    toast(`${readings.length} reading(s) fetched`, "ok");
+                    toast(`${readings.length} reading(s) fetched for ${cowId}`, "ok");
                 } catch (e) {
                     toast("Network error: " + e.message, "err");
                 } finally {
@@ -1632,7 +1713,6 @@
       <td>${r.acc_y ?? "—"}</td>
       <td>${r.acc_z ?? "—"}</td>
       <td>${r.spo2 ?? "—"}</td>
-      <td>${r.health ?? "—"}</td>
     `;
                     tbody.appendChild(tr);
                 });
@@ -2035,7 +2115,7 @@
                     udder: { label: "Udder / Teat", icon: "🐄" },
                     body: { label: "Body", icon: "🫁" },
                 };
-                if ("{{ animal_type }}" === "cow") {
+                if (currentAnimalType === "cow") {
                     partMeta.eye = { label: "Eye", icon: "👁️" };
                 }
 
@@ -2071,7 +2151,133 @@
             // ══════════════════════════════════════
             // DIAGNOSTICS SYSTEM SWITCHER DYNAMICS
             // ══════════════════════════════════════
+            // GOOGLE COLAB CONNECTION MANAGEMENT
+            // ══════════════════════════════════════
+            async function checkColabStatus() {
+                const statusLabel = document.getElementById("colab-connection-status");
+                const detailsLabel = document.getElementById("colab-details-status");
+                
+                const modelBadge = document.getElementById("model-badge-container");
+                const modelText = document.getElementById("model-badge-text");
+                const yoloBadge = document.getElementById("yolo-badge-container");
+                const yoloText = document.getElementById("yolo-badge-text");
+                const cnnBadge = document.getElementById("cnn-badge-container");
+                const cnnText = document.getElementById("cnn-badge-text");
+
+                try {
+                    statusLabel.className = "px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 uppercase tracking-wider animate-pulse";
+                    statusLabel.textContent = "Checking...";
+                    detailsLabel.textContent = "";
+
+                    const res = await fetch("/api/colab/status");
+                    const data = await res.json();
+
+                    if (data.status === "online") {
+                        statusLabel.className = "px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 uppercase tracking-wider";
+                        statusLabel.textContent = "CONNECTED";
+                        detailsLabel.textContent = "● Ngrok tunnel online";
+
+                        // Update badges in the status bar
+                        if (data.yolo_loaded) {
+                            yoloBadge.className = "badge ok";
+                            yoloText.textContent = "READY";
+                        } else {
+                            yoloBadge.className = "badge warn";
+                            yoloText.textContent = "YOLO MISSING ON COLAB";
+                        }
+
+                        // CNN is always loaded if Colab is running
+                        cnnBadge.className = "badge ok";
+                        cnnText.textContent = "ResNet18";
+
+                        // Check model loaded based on current animal type
+                        const activeIsCow = (currentAnimalType === "cow");
+                        const modelLoaded = activeIsCow ? data.cow_classifier_loaded : data.calf_classifier_loaded;
+                        const modelName = activeIsCow ? "BovisTechNet" : "BovisCalfNet";
+
+                        if (modelLoaded) {
+                            modelBadge.className = "badge ok";
+                            modelText.textContent = modelName;
+                        } else {
+                            modelBadge.className = "badge warn";
+                            modelText.textContent = `${modelName} MISSING ON COLAB`;
+                        }
+                    } else {
+                        statusLabel.className = "px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 uppercase tracking-wider";
+                        statusLabel.textContent = "DISCONNECTED";
+                        detailsLabel.textContent = data.error || "Colab server is unreachable.";
+
+                        // Update badges to offline
+                        modelBadge.className = "badge off";
+                        modelText.textContent = "OFFLINE";
+                        yoloBadge.className = "badge off";
+                        yoloText.textContent = "OFFLINE";
+                        cnnBadge.className = "badge off";
+                        cnnText.textContent = "OFFLINE";
+                    }
+                } catch (err) {
+                    statusLabel.className = "px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 uppercase tracking-wider";
+                    statusLabel.textContent = "DISCONNECTED";
+                    detailsLabel.textContent = "Error: " + err.message;
+
+                    modelBadge.className = "badge off";
+                    modelText.textContent = "OFFLINE";
+                    yoloBadge.className = "badge off";
+                    yoloText.textContent = "OFFLINE";
+                    cnnBadge.className = "badge off";
+                    cnnText.textContent = "OFFLINE";
+                }
+            }
+
+            async function updateColabUrl() {
+                const urlInput = document.getElementById("colab-url-input").value.trim();
+                const updateBtn = document.getElementById("update-colab-btn");
+                if (!urlInput) {
+                    toast("Please enter a valid Ngrok URL", "err");
+                    return;
+                }
+
+                try {
+                    updateBtn.disabled = true;
+                    updateBtn.innerHTML = "<span>⏳</span> Connecting...";
+
+                    const res = await fetch("/api/colab/update", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ url: urlInput })
+                    });
+                    const data = await res.json();
+
+                    if (!res.ok) {
+                        toast(data.error || "Failed to connect to Colab", "err", 6000);
+                        return;
+                    }
+
+                    toast("Google Colab connection updated and verified successfully!", "ok", 5000);
+                    await checkColabStatus();
+                } catch (err) {
+                    toast("Network error: " + err.message, "err");
+                } finally {
+                    updateBtn.disabled = false;
+                    updateBtn.innerHTML = "<span>⚡</span> Update Connection";
+                }
+            }
+
+            // ══════════════════════════════════════
+            // DIAGNOSTICS SYSTEM SWITCHER DYNAMICS
+            // ══════════════════════════════════════
             let currentAnimalType = "{{ animal_type | default('calf') }}";
+
+            function syncEyeUploadCard(mode) {
+                const eyeCard = document.getElementById("img-card-eye");
+                if (eyeCard) {
+                    if (mode === "cow") {
+                        eyeCard.style.display = ""; // default display
+                    } else {
+                        eyeCard.style.display = "none";
+                    }
+                }
+            }
 
             function switchDiagnosticsMode(mode) {
                 if (mode === currentAnimalType) return;
@@ -2098,6 +2304,14 @@
                 }
                 
                 toast(`Switched active diagnostics to ${mode === 'cow' ? 'Cow (BovisTechNet)' : 'Calf (BovisCalfNet)'} System`, "ok");
+                
+                // Keep the fetch selector buttons in sync
+                if (fetchAnimalType !== mode) {
+                    setFetchAnimalType(mode);
+                }
+                
+                syncEyeUploadCard(mode); // Sync manual image card visibility
+                checkColabStatus(); // Refresh badges for the new mode
             }
 
             function initDiagnosticsMode() {
@@ -2111,6 +2325,7 @@
                     cowBtn.className = "px-4 py-2 text-xs font-bold shadow-sm transition-all duration-200 flex items-center gap-1.5 border border-slate-200 bg-white text-emerald-700 rounded-lg";
                     calfBtn.className = "px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all duration-200 flex items-center gap-1.5 border border-transparent bg-transparent rounded-lg";
                 }
+                syncEyeUploadCard(currentAnimalType); // Initialize manual image card visibility
             }
 
             // ══════════════════════════════════════
@@ -2119,6 +2334,8 @@
             document.addEventListener("DOMContentLoaded", () => {
                 updateAccMag();
                 initDiagnosticsMode();
+                setFetchAnimalType(fetchAnimalType); // Initialize fetch row buttons state
+                checkColabStatus(); // Check connection to Colab on load
 
                 // ID typed auto-switcher listener
                 const input = document.getElementById("cow-id-input");
