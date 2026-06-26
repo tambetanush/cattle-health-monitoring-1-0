@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: cattle-disease-dashboard
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: COLAB_YOLO_URL
+        value: "https://disposal-angled-selective.ngrok-free.dev"
+      - key: GOOGLE_SHEET_URL
+        value: "https://script.google.com/macros/s/AKfycbxRr256sXYJRX2ga1QDdA1OYkq2VEQ2GoEMRZ-QWTtx8iCbQPWd6qNSbMp8z-HTk9MD/exec"
+      - key: PYTHONIOENCODING
+        value: "utf-8"

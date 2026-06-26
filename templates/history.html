@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Prediction History - Bovis{% endblock %}
+
+{% block body %}
+<div class="max-w-7xl mx-auto px-6 lg:px-8 py-8 animate-[slide-up_0.3s_ease]">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-6 mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">Diagnostics History</h1>
+                <p class="text-sm font-medium text-slate-500 mt-1">Audit log of all machine learning predictions run on raw sensor parameters and YOLO OBB video frames.</p>
+            </div>
+            <span class="bg-emerald-50 text-emerald-700 border border-emerald-100 font-bold px-4 py-2 rounded-xl text-xs font-mono self-start sm:self-center uppercase tracking-wider">
+                Total Predictions: {{ records|length }}
+            </span>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-inner">
+            <table class="min-w-full bg-white text-sm text-slate-600">
+                <thead class="bg-slate-50/80 border-b border-slate-200/80 text-xs uppercase text-slate-400 font-bold tracking-wider font-mono">
+                    <tr>
+                        <th class="py-4 px-6 text-left">Date & Time</th>
+                        <th class="py-4 px-6 text-left">Animal Type</th>
+                        <th class="py-4 px-6 text-left">Predicted Condition</th>
+                        <th class="py-4 px-6 text-left">Confidence Level</th>
+                        <th class="py-4 px-6 text-left">Analyzed Video Source</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {% if records %}
+                        {% for record in records %}
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-4 px-6 text-slate-800 font-mono text-xs">
+                                {{ record.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
+                            </td>
+                            <td class="py-4 px-6">
+                                <span class="px-3 py-1 rounded-full text-xs font-bold border
+                                    {% if record.animal_type == 'cow' %}bg-blue-50 text-blue-700 border-blue-200{% else %}bg-purple-50 text-purple-700 border-purple-200{% endif %}">
+                                    {{ record.animal_type | capitalize }}
+                                </span>
+                            </td>
+                            <td class="py-4 px-6">
+                                <span class="px-3 py-1 rounded-full text-xs font-bold border
+                                    {% if record.predicted_disease.lower() == 'healthy' %}bg-green-50 text-green-700 border-green-200{% else %}bg-amber-50 text-amber-700 border-amber-200{% endif %}">
+                                    {{ record.predicted_disease }}
+                                </span>
+                            </td>
+                            <td class="py-4 px-6">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-20 h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/40">
+                                        <div class="h-full bg-emerald-500 rounded-full" style="width: {{ record.confidence }}%"></div>
+                                    </div>
+                                    <span class="text-xs font-bold font-mono text-slate-800">{{ record.confidence }}%</span>
+                                </div>
+                            </td>
+                            <td class="py-4 px-6 text-slate-400 font-mono text-xs truncate max-w-xs">
+                                {{ record.video_names if record.video_names else 'Manual Entry / Image Fallback' }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="5" class="py-12 text-center text-slate-400 font-semibold font-mono">
+                                No predictions have been recorded yet.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes slide-up {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,22 @@
+# Image processing
+opencv-python-headless
+pillow
+
+# Data / ML utils
+numpy<2
+joblib
+tqdm
+scikit-learn
+lightgbm
+xgboost
+
+# Backend
+flask
+flask-cors
+flask-apscheduler
+sqlalchemy
+flask-sqlalchemy
+requests
+
+# Production WSGI Server
+gunicorn

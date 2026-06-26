@@ -1,0 +1,515 @@
+{% extends "base.html" %}
+
+{% block title %}Cattle Health Monitoring Dashboard - Bovis{% endblock %}
+
+{% block body %}
+<div class="max-w-7xl mx-auto px-6 lg:px-8 py-8">
+    <!-- Header with System Title & Tab Switcher -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-6 mb-8 gap-4">
+        <div>
+            <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-3">
+                <span>{% if animal_type == 'cow' %}🐄 Cow System{% else %}🐃 Calf System{% endif %}</span>
+                <span class="text-xs font-semibold px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-full font-mono uppercase">
+                    {% if animal_type == 'cow' %}BovisTechNet{% else %}BovisCalfNet{% endif %}
+                </span>
+            </h1>
+            <p class="text-sm font-medium text-slate-500 mt-1">Real-time vitals, diagnostics, and historic logs database.</p>
+        </div>
+        
+        <!-- Beautiful Horizontal Page Switcher -->
+        <div class="flex bg-slate-100 p-1.5 rounded-2xl self-start sm:self-center shadow-inner border border-slate-200/50">
+            <button data-page-target="dash" class="tab-btn active px-4 py-2 text-sm font-bold text-emerald-700 bg-white rounded-xl shadow-sm transition-all duration-200 flex items-center gap-2 border border-transparent">
+                <span>📊</span>
+                <span>Metrics Dashboard</span>
+            </button>
+            <button data-page-target="log" class="tab-btn px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 rounded-xl transition-all duration-200 flex items-center gap-2 border border-transparent">
+                <span>📋</span>
+                <span>Cattle Health Logs</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 1️⃣ DASHBOARD PAGE -->
+    <div id="page-dash" class="space-y-8 animate-[slide-up_0.3s_ease]">
+        <!-- Metric Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- Card 1: Total Cattle -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 transform hover:-translate-y-0.5 flex items-center gap-5">
+                <div class="w-14 h-14 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-2xl flex items-center justify-center text-3xl shadow-inner">
+                    🐄
+                </div>
+                <div>
+                    <span id="card-total-cattle" class="text-3xl font-extrabold text-slate-900 tracking-tight">0</span>
+                    <p class="text-sm font-semibold text-slate-400 mt-0.5 uppercase tracking-wider font-sans">Total Cattle</p>
+                </div>
+            </div>
+
+            <!-- Card 2: Healthy -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 transform hover:-translate-y-0.5 flex items-center gap-5">
+                <div class="w-14 h-14 bg-green-50 text-green-600 border border-green-100 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-inner">
+                    ✓
+                </div>
+                <div>
+                    <span id="card-healthy" class="text-3xl font-extrabold text-slate-900 tracking-tight">0</span>
+                    <p class="text-sm font-semibold text-slate-400 mt-0.5 uppercase tracking-wider font-sans">Healthy Herd</p>
+                </div>
+            </div>
+
+            <!-- Card 3: Unhealthy -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 transform hover:-translate-y-0.5 flex items-center gap-5">
+                <div class="w-14 h-14 bg-red-50 text-red-600 border border-red-100 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-inner">
+                    !
+                </div>
+                <div>
+                    <span id="card-unhealthy" class="text-3xl font-extrabold text-slate-900 tracking-tight">0</span>
+                    <p class="text-sm font-semibold text-slate-400 mt-0.5 uppercase tracking-wider font-sans">Attention Needed</p>
+                </div>
+            </div>
+
+            <!-- Card 4: Worst Month -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 transform hover:-translate-y-0.5 flex items-center gap-5">
+                <div class="w-14 h-14 bg-amber-50 text-amber-600 border border-amber-100 rounded-2xl flex items-center justify-center text-2xl font-bold shadow-inner">
+                    ⚕
+                </div>
+                <div>
+                    <span id="card-common-disease" class="text-xl font-extrabold text-slate-900 tracking-tight">-</span>
+                    <p class="text-sm font-semibold text-slate-400 mt-0.5 uppercase tracking-wider font-sans">Peak Illness Period</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Line Chart (Disease Trend) -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 h-96">
+                <canvas id="lineChart"></canvas>
+            </div>
+
+            <!-- Bar Chart (Healthy Cattle Growth) -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 h-96">
+                <canvas id="barChart"></canvas>
+            </div>
+
+            <!-- Combined Chart (Vitals Trend) -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 h-96">
+                <canvas id="combinedChart"></canvas>
+            </div>
+
+            <!-- Pie Chart (Health Distribution) -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-300 h-96">
+                <canvas id="pieChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2️⃣ CATTLE LOGS PAGE -->
+    <div id="page-log" class="hidden space-y-6 animate-[slide-up_0.3s_ease]">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Cattle Logs Database</h2>
+                    <p class="text-sm font-medium text-slate-400 mt-0.5">Real-time sensor raw inputs stored from IoT collar transmissions.</p>
+                </div>
+                <span class="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-4 py-1.5 rounded-xl text-xs font-mono self-start md:self-center">
+                    LOGS RECORDED: <span id="log-total-count">0</span>
+                </span>
+            </div>
+
+            <!-- Log Search & Filters -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                <div class="relative">
+                    <input
+                        id="log-search"
+                        type="text"
+                        placeholder="Search by Cow ID..."
+                        class="w-full px-4 py-3 rounded-xl bg-slate-50 text-slate-800 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white transition-all placeholder:text-slate-400 font-medium" />
+                </div>
+                <div>
+                    <select
+                        id="log-condition-filter"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-50 text-slate-800 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white transition-all font-semibold">
+                        <option value="">All Health Statuses</option>
+                        <option value="Healthy">Healthy</option>
+                        <option value="Mastitis">Mastitis</option>
+                        <option value="Lumpy skin Disease">Lumpy skin Disease</option>
+                        <option value="Foot and Mouth Disease">Foot and Mouth Disease</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Live Logs Table -->
+            <div class="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-inner">
+                <table class="min-w-full bg-white text-sm text-slate-600">
+                    <thead class="bg-slate-50/80 border-b border-slate-200/80 text-xs uppercase text-slate-400 font-bold tracking-wider font-mono">
+                        <tr>
+                            <th class="py-4 px-6 text-left">Cow ID</th>
+                            <th class="py-4 px-6 text-left">Temperature (°C)</th>
+                            <th class="py-4 px-6 text-left">Heart Rate (bpm)</th>
+                            <th class="py-4 px-6 text-left">Vitals Level</th>
+                            <th class="py-4 px-6 text-left">Condition / Health</th>
+                            <th class="py-4 px-6 text-left">Timestamp</th>
+                        </tr>
+                    </thead>
+                    <tbody id="log-table-body" class="divide-y divide-slate-100 font-medium">
+                        <tr>
+                            <td colspan="6" class="py-12 text-center text-slate-400 font-semibold font-mono">
+                                Loading raw records...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- DASHBOARD & LOGS LOGIC -->
+<script>
+    let lineChartInstance = null;
+    let barChartInstance = null;
+    let combinedChartInstance = null;
+    let pieChartInstance = null;
+
+    const animalType = "{{ animal_type | default('calf') }}";
+    let rawLogsCached = []; // Cache for raw logs data
+
+    /* =======================================
+       DASHBOARD APIS
+       ======================================= */
+    async function fetchLatestSnapshot() {
+        const res = await fetch(`/api/dashboard-latest?type=${animalType}`);
+        if (!res.ok) {
+            console.error("No dashboard data available");
+            return null;
+        }
+        return res.json();
+    }
+
+    async function fetchRawLogs() {
+        const res = await fetch(`/api/raw-logs?type=${animalType}`);
+        if (!res.ok) {
+            console.error("Failed to load logs");
+            return [];
+        }
+        return res.json();
+    }
+
+    /* =======================================
+       UI DATA BINDING
+       ======================================= */
+    function updateCards(snapshot) {
+        document.getElementById("card-total-cattle").textContent = snapshot.totals.total_cows;
+        document.getElementById("card-healthy").textContent = snapshot.totals.healthy;
+        document.getElementById("card-unhealthy").textContent = snapshot.totals.unhealthy;
+
+        // Find most common unhealthy period from monthly_health trend
+        let maxUnhealthy = 0;
+        let worstMonth = "-";
+
+        snapshot.monthly_health.forEach((m) => {
+            if (m.unhealthy > maxUnhealthy) {
+                maxUnhealthy = m.unhealthy;
+                worstMonth = m.month;
+            }
+        });
+
+        document.getElementById("card-common-disease").textContent = worstMonth;
+    }
+
+    /* =======================================
+       CHART OPTIONS & PALETTE
+       ======================================= */
+    function defaultChartOptions(titleText) {
+        return {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                title: {
+                    display: true,
+                    text: titleText,
+                    color: "#0f172a", // Slate 900
+                    font: { size: 16, weight: "bold", family: "'Outfit', sans-serif" },
+                },
+                legend: {
+                    labels: { color: "#475569", font: { family: "'Outfit', sans-serif" } }, // Slate 600
+                },
+            },
+            scales: {
+                x: {
+                    ticks: { color: "#64748b", font: { family: "'Outfit', sans-serif" } }, // Slate 500
+                    grid: { color: "#f1f5f9" }, // Slate 100
+                },
+                y: {
+                    ticks: { color: "#64748b", font: { family: "'Outfit', sans-serif" } }, // Slate 500
+                    grid: { color: "#f1f5f9" }, // Slate 100
+                },
+            },
+        };
+    }
+
+    function updateCharts(snapshot) {
+        const health = snapshot.monthly_health;
+        const vitals = snapshot.monthly_vitals;
+
+        const labels = health.map((m) => m.month);
+        const unhealthyCounts = health.map((m) => m.unhealthy);
+        const healthyCounts = health.map((m) => m.healthy);
+
+        const avgTemp = vitals.map((v) => v.avg_temp);
+        const avgHr = vitals.map((v) => v.avg_heart_rate);
+
+        const healthyTotal = snapshot.totals.healthy;
+        const unhealthyTotal = snapshot.totals.unhealthy;
+
+        [
+            lineChartInstance,
+            barChartInstance,
+            combinedChartInstance,
+            pieChartInstance,
+        ]
+            .filter(Boolean)
+            .forEach((c) => c.destroy());
+
+        /* ---------- LINE CHART ---------- */
+        lineChartInstance = new Chart(document.getElementById("lineChart"), {
+            type: "line",
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: "Unhealthy Cases",
+                        data: unhealthyCounts,
+                        borderColor: "#EF4444",
+                        backgroundColor: "rgba(239, 68, 68, 0.08)",
+                        borderWidth: 3,
+                        pointBackgroundColor: "#EF4444",
+                        pointHoverRadius: 7,
+                        tension: 0.35,
+                        fill: true,
+                    },
+                ],
+            },
+            options: defaultChartOptions("Disease Trend Dynamics"),
+        });
+
+        /* ---------- BAR CHART ---------- */
+        barChartInstance = new Chart(document.getElementById("barChart"), {
+            type: "bar",
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: "Healthy Herd Size",
+                        data: healthyCounts,
+                        backgroundColor: "#10B981",
+                        hoverBackgroundColor: "#059669",
+                        borderRadius: 8,
+                    },
+                ],
+            },
+            options: defaultChartOptions("Healthy Herd Development"),
+        });
+
+        /* ---------- COMBINED CHART ---------- */
+        combinedChartInstance = new Chart(document.getElementById("combinedChart"), {
+            data: {
+                labels,
+                datasets: [
+                    {
+                        type: "bar",
+                        label: "Avg Temp (°C)",
+                        data: avgTemp,
+                        backgroundColor: "rgba(245, 158, 11, 0.7)",
+                        hoverBackgroundColor: "rgba(245, 158, 11, 0.9)",
+                        borderRadius: 6,
+                    },
+                    {
+                        type: "line",
+                        label: "Avg HR (bpm)",
+                        data: avgHr,
+                        borderColor: "#8b5cf6",
+                        backgroundColor: "rgba(139, 92, 246, 0.08)",
+                        borderWidth: 3,
+                        tension: 0.3,
+                        fill: false,
+                    },
+                ],
+            },
+            options: defaultChartOptions("Average Herd Vitals Trend"),
+        });
+
+        /* ---------- PIE CHART ---------- */
+        pieChartInstance = new Chart(document.getElementById("pieChart"), {
+            type: "pie",
+            data: {
+                labels: ["Healthy", "Unhealthy"],
+                datasets: [
+                    {
+                        data: [healthyTotal, unhealthyTotal],
+                        backgroundColor: ["#10B981", "#EF4444"],
+                        hoverBackgroundColor: ["#059669", "#dc2626"],
+                        borderWidth: 3,
+                        borderColor: "#ffffff"
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: "Herd Health Ratio Summary",
+                        color: "#0f172a",
+                        font: { size: 16, weight: "bold", family: "'Outfit', sans-serif" }
+                    },
+                    legend: {
+                        position: "bottom",
+                        labels: { color: "#475569", font: { family: "'Outfit', sans-serif" } }
+                    },
+                },
+            },
+        });
+    }
+
+    /* =======================================
+       LOGS RENDERING & SEARCH
+       ======================================= */
+    function renderLogsTable(logsList) {
+        const body = document.getElementById("log-table-body");
+        document.getElementById("log-total-count").textContent = logsList.length;
+
+        if (logsList.length === 0) {
+            body.innerHTML = `
+                <tr>
+                    <td colspan="6" class="py-12 text-center text-slate-400 font-semibold font-mono">
+                        No health logs match your query parameters.
+                    </td>
+                </tr>`;
+            return;
+        }
+
+        body.innerHTML = logsList.map(log => {
+            const date = new Date(log.timestamp);
+            const formattedDate = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            
+            // Format Activity score
+            const x = log.x_acc || 0;
+            const y = log.y_acc || 0;
+            const z = log.z_acc || 0;
+            const activityScore = Math.sqrt(x*x + y*y + z*z).toFixed(3);
+
+            // Badges
+            const isHealthy = log.health_condition.toLowerCase() === 'healthy';
+            const badgeClass = isHealthy 
+                ? 'bg-green-50 text-green-700 border-green-200' 
+                : 'bg-red-50 text-red-700 border-red-200';
+
+            return `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="py-4 px-6 font-semibold text-slate-900 font-mono">${log.cow_id}</td>
+                    <td class="py-4 px-6 text-slate-600 font-mono">${log.temperature.toFixed(1)}°C</td>
+                    <td class="py-4 px-6 text-slate-600 font-mono">${log.heart_rate.toFixed(0)} bpm</td>
+                    <td class="py-4 px-6 text-slate-500 font-mono text-xs">${activityScore} (mag)</td>
+                    <td class="py-4 px-6">
+                        <span class="inline-block px-3 py-1 text-xs font-bold border rounded-full font-sans capitalize ${badgeClass}">
+                            ${log.health_condition}
+                        </span>
+                    </td>
+                    <td class="py-4 px-6 text-slate-400 text-xs font-mono">${formattedDate}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function filterLogs() {
+        const searchQuery = document.getElementById("log-search").value.toLowerCase().trim();
+        const conditionQuery = document.getElementById("log-condition-filter").value.toLowerCase();
+
+        const filtered = rawLogsCached.filter(log => {
+            const matchSearch = log.cow_id.toLowerCase().includes(searchQuery);
+            const matchCondition = !conditionQuery || log.health_condition.toLowerCase().includes(conditionQuery);
+            return matchSearch && matchCondition;
+        });
+
+        renderLogsTable(filtered);
+    }
+
+    /* =======================================
+       PAGE ROUTER / NAVIGATION
+       ======================================= */
+    function setPage(page) {
+        const dash = document.getElementById("page-dash");
+        const log = document.getElementById("page-log");
+
+        const dashBtn = document.querySelector('[data-page-target="dash"]');
+        const logBtn = document.querySelector('[data-page-target="log"]');
+
+        if (page === "dash") {
+            dash.classList.remove("hidden");
+            log.classList.add("hidden");
+
+            dashBtn.className = "tab-btn active px-4 py-2 text-sm font-bold text-emerald-700 bg-white rounded-xl shadow-sm transition-all duration-200 flex items-center gap-2 border border-slate-200/50";
+            logBtn.className = "tab-btn px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 rounded-xl transition-all duration-200 flex items-center gap-2 border border-transparent";
+        } else {
+            log.classList.remove("hidden");
+            dash.classList.add("hidden");
+
+            logBtn.className = "tab-btn active px-4 py-2 text-sm font-bold text-emerald-700 bg-white rounded-xl shadow-sm transition-all duration-200 flex items-center gap-2 border border-slate-200/50";
+            dashBtn.className = "tab-btn px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 rounded-xl transition-all duration-200 flex items-center gap-2 border border-transparent";
+            
+            // Reload logs when switching to logs tab
+            loadLogsView();
+        }
+    }
+
+    async function loadLogsView() {
+        if (rawLogsCached.length === 0) {
+            rawLogsCached = await fetchRawLogs();
+        }
+        filterLogs();
+    }
+
+    async function loadDashboard() {
+        const snapshot = await fetchLatestSnapshot();
+        if (!snapshot) return;
+        updateCards(snapshot);
+        updateCharts(snapshot);
+    }
+
+    /* =======================================
+       INITIALIZATION
+       ======================================= */
+    document.addEventListener("DOMContentLoaded", () => {
+        // Run dashboard loader
+        loadDashboard();
+
+        // Refresh dashboard every 15 seconds
+        setInterval(loadDashboard, 15000);
+
+        // Bind filter event listeners
+        document.getElementById("log-search").addEventListener("input", filterLogs);
+        document.getElementById("log-condition-filter").addEventListener("change", filterLogs);
+
+        // Bind page tab switch buttons
+        document.querySelectorAll("[data-page-target]").forEach((el) => {
+            el.addEventListener("click", () => {
+                setPage(el.dataset.pageTarget);
+            });
+        });
+    });
+</script>
+
+<style>
+    @keyframes slide-up {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+{% endblock %}

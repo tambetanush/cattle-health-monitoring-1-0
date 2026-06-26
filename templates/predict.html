@@ -1,0 +1,2137 @@
+{% extends "base.html" %}
+
+{% block title %}Bovis {% if animal_type == 'cow' %}TechNet{% else %}CalfNet{% endif %} - Diagnostics{% endblock %}
+
+{% block head_extra %}
+        <style>
+            /* ===== RESET & VARIABLES ===== */
+            *,
+            *::before,
+            *::after {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            :root {
+                --bg: #f8fafc;
+                --surface: #ffffff;
+                --card: #ffffff;
+                --border: #e2e8f0;
+                --accent: #059669;
+                --accent2: #0284c7;
+                --warn: #f59e0b;
+                --danger: #ef4444;
+                --text: #0f172a;
+                --muted: #64748b;
+                --label: #475569;
+                --radius: 12px;
+                --mono: "Space Mono", monospace;
+                --sans: "Outfit", sans-serif;
+            }
+
+            html {
+                scroll-behavior: smooth;
+            }
+
+            body {
+                background: var(--bg);
+                color: var(--text);
+                font-family: var(--sans);
+                min-height: 100vh;
+                background-image:
+                    radial-gradient(
+                        ellipse 60% 40% at 80% 10%,
+                        rgba(5, 150, 105, 0.04) 0%,
+                        transparent 60%
+                    ),
+                    radial-gradient(
+                        ellipse 40% 60% at 10% 90%,
+                        rgba(2, 132, 199, 0.03) 0%,
+                        transparent 60%
+                    );
+            }
+
+            /* ===== TOP NAV ===== */
+            .topnav {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 18px 40px;
+                border-bottom: 1px solid var(--border);
+                background: rgba(255, 255, 255, 0.85);
+                backdrop-filter: blur(12px);
+                position: sticky;
+                top: 0;
+                z-index: 100;
+            }
+            .topnav-brand {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
+            .brand-icon {
+                width: 36px;
+                height: 36px;
+                background: var(--accent);
+                border-radius: 8px;
+                display: grid;
+                place-items: center;
+                font-size: 18px;
+            }
+            .brand-name {
+                font-weight: 800;
+                font-size: 1.1rem;
+                letter-spacing: -0.02em;
+                color: var(--text);
+            }
+            .brand-name span {
+                color: var(--accent);
+            }
+            .topnav-links {
+                display: flex;
+                gap: 24px;
+            }
+            .topnav-links a {
+                color: var(--muted);
+                text-decoration: none;
+                font-size: 0.88rem;
+                font-family: var(--mono);
+                letter-spacing: 0.05em;
+                transition: color 0.2s;
+            }
+            .topnav-links a:hover,
+            .topnav-links a.active {
+                color: var(--accent);
+            }
+
+            /* ===== STATUS BADGES ===== */
+            .status-bar {
+                display: flex;
+                gap: 12px;
+                padding: 12px 40px;
+                background: var(--surface);
+                border-bottom: 1px solid var(--border);
+            }
+            .badge {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                padding: 4px 10px;
+                border-radius: 20px;
+                border: 1px solid;
+            }
+            .badge.ok {
+                color: var(--accent);
+                border-color: rgba(5, 150, 105, 0.3);
+                background: rgba(5, 150, 105, 0.06);
+            }
+            .badge.warn {
+                color: var(--warn);
+                border-color: rgba(245, 158, 11, 0.3);
+                background: rgba(245, 158, 11, 0.06);
+            }
+            .badge.off {
+                color: var(--muted);
+                border-color: var(--border);
+                background: transparent;
+            }
+            .badge-dot {
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+            .badge.ok .badge-dot {
+                animation: pulse-dot 2s infinite;
+            }
+            @keyframes pulse-dot {
+                0%,
+                100% {
+                    opacity: 1;
+                }
+                50% {
+                    opacity: 0.3;
+                }
+            }
+
+            /* ===== LAYOUT ===== */
+            .page {
+                max-width: 1100px;
+                margin: 0 auto;
+                padding: 36px 40px 80px;
+                display: flex;
+                flex-direction: column;
+                gap: 28px;
+            }
+
+            /* ===== SECTION CARDS ===== */
+            .section-card {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+            }
+            .section-head {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 18px 24px;
+                border-bottom: 1px solid var(--border);
+                background: rgba(0, 0, 0, 0.02);
+            }
+            .step-num {
+                width: 28px;
+                height: 28px;
+                border: 1.5px solid var(--accent);
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                color: var(--accent);
+                flex-shrink: 0;
+            }
+            .section-title {
+                font-size: 0.92rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--text);
+            }
+            .section-sub {
+                margin-left: auto;
+                font-family: var(--mono);
+                font-size: 0.7rem;
+                color: var(--muted);
+            }
+            .section-body {
+                padding: 24px;
+            }
+
+            /* ===== FETCH SECTION ===== */
+            .fetch-row {
+                display: flex;
+                gap: 12px;
+                align-items: center;
+                margin-bottom: 20px;
+            }
+            .fetch-row input {
+                flex: 1;
+                max-width: 280px;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                color: var(--text);
+                font-family: var(--mono);
+                font-size: 0.85rem;
+                padding: 10px 14px;
+                outline: none;
+                transition: border-color 0.2s;
+            }
+            .fetch-row input:focus {
+                border-color: var(--accent);
+            }
+            .fetch-row input::placeholder {
+                color: var(--muted);
+            }
+
+            /* ===== BUTTONS ===== */
+            .btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                padding: 10px 18px;
+                border-radius: var(--radius);
+                font-family: var(--sans);
+                font-size: 0.85rem;
+                font-weight: 700;
+                border: none;
+                cursor: pointer;
+                transition: all 0.2s;
+                letter-spacing: 0.02em;
+            }
+            .btn-primary {
+                background: var(--accent);
+                color: #060d08;
+            }
+            .btn-primary:hover {
+                background: #54ff8a;
+                transform: translateY(-1px);
+            }
+            .btn-secondary {
+                background: transparent;
+                color: var(--accent);
+                border: 1px solid rgba(5, 150, 105, 0.35);
+            }
+            .btn-secondary:hover {
+                background: rgba(5, 150, 105, 0.08);
+            }
+            .btn-ghost {
+                background: var(--surface);
+                color: var(--label);
+                border: 1px solid var(--border);
+            }
+            .btn-ghost:hover {
+                border-color: var(--accent);
+                color: var(--accent);
+            }
+            .btn-danger {
+                background: rgba(239, 68, 68, 0.12);
+                color: var(--danger);
+                border: 1px solid rgba(239, 68, 68, 0.3);
+            }
+            .btn-predict {
+                width: 100%;
+                padding: 16px;
+                font-size: 1rem;
+                font-weight: 800;
+                background: var(--accent);
+                color: #060d08;
+                border-radius: var(--radius);
+                border: none;
+                cursor: pointer;
+                letter-spacing: 0.04em;
+                transition: all 0.2s;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+            }
+            .btn-predict:hover:not(:disabled) {
+                background: #54ff8a;
+                transform: translateY(-2px);
+                box-shadow: 0 8px 24px rgba(5, 150, 105, 0.25);
+            }
+            .btn-predict:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+                transform: none;
+            }
+
+            /* ===== READINGS TABLE ===== */
+            .readings-table-wrap {
+                overflow-x: auto;
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                display: none;
+            }
+            .readings-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-family: var(--mono);
+                font-size: 0.76rem;
+            }
+            .readings-table th {
+                background: var(--surface);
+                color: var(--muted);
+                padding: 10px 12px;
+                text-align: left;
+                white-space: nowrap;
+                border-bottom: 1px solid var(--border);
+                letter-spacing: 0.05em;
+            }
+            .readings-table td {
+                padding: 9px 12px;
+                border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+                color: var(--text);
+                white-space: nowrap;
+            }
+            .readings-table tr:last-child td {
+                border-bottom: none;
+            }
+            .readings-table tr:hover td {
+                background: rgba(5, 150, 105, 0.03);
+            }
+            .select-row-btn {
+                padding: 4px 10px;
+                border-radius: 6px;
+                font-size: 0.7rem;
+                font-family: var(--mono);
+                font-weight: 700;
+                border: 1px solid rgba(5, 150, 105, 0.4);
+                background: transparent;
+                color: var(--accent);
+                cursor: pointer;
+                transition: all 0.15s;
+            }
+            .select-row-btn:hover {
+                background: var(--accent);
+                color: #060d08;
+            }
+            .select-row-btn.selected {
+                background: var(--accent);
+                color: #060d08;
+            }
+
+            /* ===== FORM GRID ===== */
+            .form-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+            }
+            @media (max-width: 700px) {
+                .form-grid {
+                    grid-template-columns: 1fr 1fr;
+                }
+            }
+
+            .form-group {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .form-label {
+                font-family: var(--mono);
+                font-size: 0.7rem;
+                color: var(--label);
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+            }
+            .form-input {
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                color: var(--text);
+                font-family: var(--mono);
+                font-size: 0.9rem;
+                padding: 11px 14px;
+                outline: none;
+                transition:
+                    border-color 0.2s,
+                    background 0.2s;
+            }
+            .form-input:focus {
+                border-color: var(--accent);
+                background: rgba(5, 150, 105, 0.03);
+            }
+            .form-input.autofilled {
+                border-color: rgba(5, 150, 105, 0.5);
+                background: rgba(5, 150, 105, 0.05);
+                animation: autofill-flash 0.4s ease;
+            }
+            @keyframes autofill-flash {
+                0% {
+                    background: rgba(5, 150, 105, 0.18);
+                }
+                100% {
+                    background: rgba(5, 150, 105, 0.05);
+                }
+            }
+            .derived-field {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 11px 14px;
+                background: rgba(5, 150, 105, 0.04);
+                border: 1px solid rgba(5, 150, 105, 0.2);
+                border-radius: var(--radius);
+                font-family: var(--mono);
+                font-size: 0.9rem;
+                color: var(--accent2);
+            }
+            .derived-label {
+                font-size: 0.68rem;
+                color: var(--muted);
+            }
+
+            /* ===== VIDEO SECTION ===== */
+            .video-layout {
+                display: flex;
+                gap: 20px;
+            }
+            .video-list-panel {
+                flex: 1;
+                min-width: 0;
+            }
+            .video-upload-panel {
+                width: 260px;
+                flex-shrink: 0;
+            }
+            .video-list {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                max-height: 240px;
+                overflow-y: auto;
+                padding-right: 4px;
+            }
+            .video-list::-webkit-scrollbar {
+                width: 4px;
+            }
+            .video-list::-webkit-scrollbar-track {
+                background: transparent;
+            }
+            .video-list::-webkit-scrollbar-thumb {
+                background: var(--border);
+                border-radius: 2px;
+            }
+
+            .video-item {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 10px 14px;
+                border-radius: var(--radius);
+                border: 1px solid var(--border);
+                background: var(--surface);
+                cursor: pointer;
+                transition: all 0.2s;
+            }
+            .video-item:hover {
+                border-color: rgba(5, 150, 105, 0.4);
+            }
+            .video-item.selected {
+                border-color: var(--accent);
+                background: rgba(5, 150, 105, 0.06);
+            }
+            .video-icon {
+                font-size: 1.2rem;
+                flex-shrink: 0;
+            }
+            .video-name {
+                flex: 1;
+                font-family: var(--mono);
+                font-size: 0.78rem;
+                color: var(--text);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .video-radio {
+                width: 14px;
+                height: 14px;
+                accent-color: var(--accent);
+            }
+
+            .upload-dropzone {
+                border: 2px dashed var(--border);
+                border-radius: var(--radius);
+                padding: 28px 20px;
+                text-align: center;
+                cursor: pointer;
+                transition: all 0.2s;
+                position: relative;
+            }
+            .upload-dropzone:hover {
+                border-color: var(--accent);
+                background: rgba(5, 150, 105, 0.03);
+            }
+            .upload-dropzone.dragover {
+                border-color: var(--accent);
+                background: rgba(5, 150, 105, 0.07);
+            }
+            .upload-dropzone input[type="file"] {
+                position: absolute;
+                inset: 0;
+                opacity: 0;
+                cursor: pointer;
+            }
+            .dz-icon {
+                font-size: 2rem;
+                margin-bottom: 8px;
+            }
+            .dz-text {
+                font-size: 0.8rem;
+                color: var(--muted);
+                font-family: var(--mono);
+            }
+            .dz-hint {
+                font-size: 0.68rem;
+                color: var(--muted);
+                margin-top: 4px;
+            }
+            .upload-progress {
+                margin-top: 10px;
+                display: none;
+                font-family: var(--mono);
+                font-size: 0.75rem;
+                color: var(--accent);
+            }
+            .video-none-msg {
+                font-family: var(--mono);
+                font-size: 0.78rem;
+                color: var(--muted);
+                padding: 16px;
+                text-align: center;
+                border: 1px dashed var(--border);
+                border-radius: var(--radius);
+            }
+            .panel-label {
+                font-family: var(--mono);
+                font-size: 0.68rem;
+                color: var(--muted);
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                margin-bottom: 10px;
+            }
+
+            /* ===== IMAGE UPLOAD GRID ===== */
+            .image-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 14px;
+            }
+            @media (max-width: 800px) {
+                .image-grid {
+                    grid-template-columns: 1fr 1fr;
+                }
+            }
+
+            .img-card {
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                background: var(--surface);
+                overflow: hidden;
+            }
+            .img-card-head {
+                padding: 10px 12px;
+                border-bottom: 1px solid var(--border);
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+            }
+            .img-card-title {
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                color: var(--label);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+            }
+            .img-source-badge {
+                font-size: 0.6rem;
+                padding: 2px 6px;
+                border-radius: 4px;
+                font-family: var(--mono);
+                border: 1px solid;
+            }
+            .img-source-badge.yolo {
+                color: var(--accent);
+                border-color: rgba(5, 150, 105, 0.4);
+                background: rgba(5, 150, 105, 0.08);
+            }
+            .img-source-badge.manual {
+                color: var(--accent2);
+                border-color: rgba(2, 132, 199, 0.4);
+                background: rgba(2, 132, 199, 0.08);
+            }
+            .img-source-badge.none {
+                color: var(--muted);
+                border-color: var(--border);
+            }
+
+            .img-preview {
+                width: 100%;
+                aspect-ratio: 1;
+                object-fit: cover;
+                display: block;
+                background: var(--bg);
+            }
+            .img-placeholder {
+                aspect-ratio: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                background: var(--bg);
+                gap: 6px;
+                color: var(--muted);
+                font-family: var(--mono);
+                font-size: 0.7rem;
+            }
+            .img-placeholder-icon {
+                font-size: 2rem;
+            }
+
+            .img-upload-zone {
+                position: relative;
+                cursor: pointer;
+            }
+            .img-upload-zone input[type="file"] {
+                position: absolute;
+                inset: 0;
+                opacity: 0;
+                cursor: pointer;
+                z-index: 2;
+            }
+            .img-upload-overlay {
+                position: absolute;
+                inset: 0;
+                background: rgba(5, 150, 105, 0.08);
+                display: grid;
+                place-items: center;
+                opacity: 0;
+                transition: opacity 0.2s;
+                font-size: 1.6rem;
+                z-index: 1;
+            }
+            .img-upload-zone:hover .img-upload-overlay {
+                opacity: 1;
+            }
+
+            /* ===== PREDICT BUTTON AREA ===== */
+            .predict-area {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 24px;
+            }
+            .predict-warning {
+                display: flex;
+                gap: 10px;
+                align-items: flex-start;
+                padding: 12px 16px;
+                border-radius: 8px;
+                background: rgba(245, 158, 11, 0.07);
+                border: 1px solid rgba(245, 158, 11, 0.2);
+                margin-bottom: 16px;
+                display: none;
+            }
+            .predict-warning.visible {
+                display: flex;
+            }
+            .pw-icon {
+                flex-shrink: 0;
+                font-size: 1rem;
+            }
+            .pw-text {
+                font-family: var(--mono);
+                font-size: 0.75rem;
+                color: var(--warn);
+                line-height: 1.5;
+            }
+
+            /* ===== RESULTS ===== */
+            .results-section {
+                display: none;
+                animation: slide-up 0.4s ease;
+            }
+            .results-section.visible {
+                display: block;
+            }
+            @keyframes slide-up {
+                from {
+                    opacity: 0;
+                    transform: translateY(16px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            .result-hero {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+                margin-bottom: 20px;
+            }
+            @media (max-width: 600px) {
+                .result-hero {
+                    grid-template-columns: 1fr;
+                }
+            }
+
+            .result-label-card {
+                border-radius: var(--radius);
+                padding: 28px;
+                border: 1px solid;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .result-label-card.healthy {
+                border-color: rgba(5, 150, 105, 0.4);
+                background: rgba(5, 150, 105, 0.05);
+            }
+            .result-label-card.unhealthy {
+                border-color: rgba(239, 68, 68, 0.4);
+                background: rgba(239, 68, 68, 0.05);
+            }
+            .result-label-card.unknown {
+                border-color: var(--border);
+                background: var(--surface);
+            }
+            .result-emoji {
+                font-size: 2.5rem;
+            }
+            .result-class {
+                font-size: 1.6rem;
+                font-weight: 800;
+                letter-spacing: -0.03em;
+            }
+            .result-label-card.healthy .result-class {
+                color: var(--accent);
+            }
+            .result-label-card.unhealthy .result-class {
+                color: var(--danger);
+            }
+            .result-conf-label {
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                color: var(--muted);
+            }
+            .result-confidence {
+                font-family: var(--mono);
+                font-size: 1.8rem;
+                font-weight: 700;
+            }
+            .result-label-card.healthy .result-confidence {
+                color: var(--accent);
+            }
+            .result-label-card.unhealthy .result-confidence {
+                color: var(--danger);
+            }
+
+            .result-meta-card {
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 20px;
+            }
+            .meta-title {
+                font-family: var(--mono);
+                font-size: 0.7rem;
+                color: var(--muted);
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                margin-bottom: 14px;
+            }
+            .prob-bar-list {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .prob-row {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .prob-row-head {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                font-family: var(--mono);
+                font-size: 0.72rem;
+            }
+            .prob-class {
+                color: var(--label);
+            }
+            .prob-pct {
+                color: var(--text);
+                font-weight: 700;
+            }
+            .prob-bar-bg {
+                height: 5px;
+                background: var(--border);
+                border-radius: 3px;
+                overflow: hidden;
+            }
+            .prob-bar-fill {
+                height: 100%;
+                border-radius: 3px;
+                background: var(--accent);
+                transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+            .prob-bar-fill.top {
+                background: var(--accent);
+            }
+            .prob-bar-fill.other {
+                background: var(--accent2);
+                opacity: 0.6;
+            }
+
+            .result-images-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+                margin-top: 16px;
+            }
+            @media (max-width: 700px) {
+                .result-images-grid {
+                    grid-template-columns: 1fr 1fr;
+                }
+            }
+
+            .result-img-card {
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+            }
+            .result-img-card img {
+                width: 100%;
+                aspect-ratio: 1;
+                object-fit: cover;
+                display: block;
+            }
+            .result-img-label {
+                padding: 6px 10px;
+                background: var(--surface);
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+            }
+            .result-img-name {
+                font-family: var(--mono);
+                font-size: 0.68rem;
+                color: var(--label);
+            }
+            .result-img-missing {
+                aspect-ratio: 1;
+                background: var(--bg);
+                display: grid;
+                place-items: center;
+                font-family: var(--mono);
+                font-size: 0.7rem;
+                color: var(--muted);
+            }
+
+            /* ===== YOLO INFO PANEL ===== */
+            .yolo-detected {
+                margin-top: 16px;
+                padding: 12px 16px;
+                border-radius: 8px;
+                background: rgba(5, 150, 105, 0.05);
+                border: 1px solid rgba(5, 150, 105, 0.2);
+                font-family: var(--mono);
+                font-size: 0.76rem;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                align-items: center;
+            }
+            .yolo-tag {
+                padding: 3px 8px;
+                border-radius: 5px;
+                background: rgba(5, 150, 105, 0.15);
+                color: var(--accent);
+                font-size: 0.7rem;
+            }
+
+            /* ===== SPINNER ===== */
+            .spinner-wrap {
+                display: none;
+                align-items: center;
+                justify-content: center;
+                gap: 12px;
+                padding: 20px;
+                font-family: var(--mono);
+                font-size: 0.82rem;
+                color: var(--muted);
+            }
+            .spinner-wrap.visible {
+                display: flex;
+            }
+            .spinner {
+                width: 22px;
+                height: 22px;
+                border: 2px solid var(--border);
+                border-top-color: var(--accent);
+                border-radius: 50%;
+                animation: spin 0.7s linear infinite;
+            }
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+
+            /* ===== TOAST ===== */
+            .toast {
+                position: fixed;
+                bottom: 28px;
+                right: 28px;
+                padding: 12px 20px;
+                border-radius: var(--radius);
+                font-family: var(--mono);
+                font-size: 0.8rem;
+                background: var(--card);
+                border: 1px solid var(--border);
+                color: var(--text);
+                z-index: 9999;
+                transform: translateY(80px);
+                opacity: 0;
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                max-width: 360px;
+            }
+            .toast.show {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            .toast.ok {
+                border-color: rgba(5, 150, 105, 0.5);
+            }
+            .toast.err {
+                border-color: rgba(239, 68, 68, 0.5);
+            }
+
+            /* ===== DIVIDER ===== */
+            .divider {
+                height: 1px;
+                background: var(--border);
+                margin: 4px 0;
+            }
+
+            /* ===== MISC ===== */
+            .inline-row {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+                flex-wrap: wrap;
+            }
+            .text-muted {
+                font-family: var(--mono);
+                font-size: 0.75rem;
+                color: var(--muted);
+            }
+        </style>
+{% endblock %}
+
+{% block body %}
+        <!-- STATUS BAR -->
+        <div class="status-bar">
+            <div class="badge {% if model_available %}ok{% else %}warn{% endif %}" id="model-badge-container">
+                <span class="badge-dot"></span>
+                MODEL: <span id="model-badge-text">{% if animal_type == 'cow' %}BovisTechNet{% else %}BovisCalfNet{% endif %}</span>
+            </div>
+            <div
+                class="badge {% if yolo_available %}ok{% else %}off{% endif %}">
+                <span class="badge-dot"></span>
+                YOLO: {% if yolo_available %}READY{% else %}OFFLINE{% endif %}
+            </div>
+            <div class="badge ok" id="cnn-badge">
+                <span class="badge-dot"></span>
+                CNN: ResNet18
+            </div>
+        </div>
+
+        <!-- PAGE -->
+        <div class="page">
+            <!-- Mode Toggle Switcher -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between bg-white border border-slate-200/80 p-5 rounded-2xl shadow-sm mb-4 gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Diagnostics System Selection</h2>
+                    <p class="text-sm font-semibold text-slate-400 mt-0.5 font-sans">Active model automatically adjusts classification features.</p>
+                </div>
+                <div class="flex bg-slate-100 p-1.5 rounded-xl shadow-inner border border-slate-200/50 self-start sm:self-center">
+                    <button id="mode-calf-btn" onclick="switchDiagnosticsMode('calf')" class="px-4 py-2 text-xs font-bold transition-all duration-200 flex items-center gap-1.5 border border-transparent rounded-lg">
+                        <span>🐃</span> Calf System Mode
+                    </button>
+                    <button id="mode-cow-btn" onclick="switchDiagnosticsMode('cow')" class="px-4 py-2 text-xs font-bold transition-all duration-200 flex items-center gap-1.5 border border-transparent rounded-lg">
+                        <span>🐄</span> Cow System Mode
+                    </button>
+                </div>
+            </div>
+            <!-- ═══════════════════════════════════
+       STEP 1: FETCH FROM GOOGLE SHEET
+  ════════════════════════════════════ -->
+            <div class="section-card">
+                <div class="section-head">
+                    <div class="step-num">1</div>
+                    <div class="section-title">
+                        Fetch Readings from Google Sheet
+                    </div>
+                    <div class="section-sub">
+                        Optional — autofills sensor form below
+                    </div>
+                </div>
+                <div class="section-body">
+                    <div class="fetch-row">
+                        <input
+                            type="text"
+                            id="cow-id-input"
+                            placeholder="Enter Cow ID or Calf ID…"
+                            autocomplete="off" />
+                        <button
+                            class="btn btn-primary"
+                            onclick="fetchReadings()">
+                            <span>⬇</span> Fetch Readings
+                        </button>
+                    </div>
+
+                    <div class="spinner-wrap" id="fetch-spinner">
+                        <div class="spinner"></div>
+                        Fetching from Google Sheet…
+                    </div>
+
+                    <div class="readings-table-wrap" id="readings-table-wrap">
+                        <table class="readings-table">
+                            <thead>
+                                <tr>
+                                    <th>Select</th>
+                                    <th>Timestamp</th>
+                                    <th>Temp (°C)</th>
+                                    <th>HR (BPM)</th>
+                                    <th>X Acc</th>
+                                    <th>Y Acc</th>
+                                    <th>Z Acc</th>
+                                    <th>SpO₂ (%)</th>
+                                    <th>Condition</th>
+                                </tr>
+                            </thead>
+                            <tbody id="readings-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════
+       STEP 2: SENSOR READINGS FORM
+  ════════════════════════════════════ -->
+            <div class="section-card">
+                <div class="section-head">
+                    <div class="step-num">2</div>
+                    <div class="section-title">Sensor Readings</div>
+                    <div class="section-sub">
+                        7 features including derived acc_mag
+                    </div>
+                </div>
+                <div class="section-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">Temperature (°C)</label>
+                            <input
+                                class="form-input"
+                                type="number"
+                                step="0.01"
+                                id="f-temp"
+                                name="temperature"
+                                placeholder="38.5" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Heart Rate (BPM)</label>
+                            <input
+                                class="form-input"
+                                type="number"
+                                step="0.1"
+                                id="f-hr"
+                                name="heart_rate"
+                                placeholder="72" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label"
+                                >X Acceleration (m/s²)</label
+                            >
+                            <input
+                                class="form-input"
+                                type="number"
+                                step="0.001"
+                                id="f-xa"
+                                name="x_acc"
+                                placeholder="0.12"
+                                oninput="updateAccMag()" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label"
+                                >Y Acceleration (m/s²)</label
+                            >
+                            <input
+                                class="form-input"
+                                type="number"
+                                step="0.001"
+                                id="f-ya"
+                                name="y_acc"
+                                placeholder="0.05"
+                                oninput="updateAccMag()" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label"
+                                >Z Acceleration (m/s²)</label
+                            >
+                            <input
+                                class="form-input"
+                                type="number"
+                                step="0.001"
+                                id="f-za"
+                                name="z_acc"
+                                placeholder="9.81"
+                                oninput="updateAccMag()" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">SpO₂ (%)</label>
+                            <input
+                                class="form-input"
+                                type="number"
+                                step="0.1"
+                                id="f-spo2"
+                                name="spo2"
+                                placeholder="98.5" />
+                        </div>
+                    </div>
+
+                    <!-- Derived feature -->
+                    <div style="margin-top: 14px">
+                        <div class="form-group">
+                            <label class="form-label"
+                                >Acc Magnitude — derived</label
+                            >
+                            <div class="derived-field">
+                                <span class="derived-label">√(x²+y²+z²)</span>
+                                <span id="acc-mag-val" style="font-weight: 700"
+                                    >—</span
+                                >
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════
+       STEP 3: VIDEO FOR YOLO
+  ════════════════════════════════════ -->
+            <div class="section-card">
+                <div class="section-head">
+                    <div class="step-num">3</div>
+                    <div class="section-title">
+                        Video Input for YOLO Body-Part Detection
+                    </div>
+                    <div class="section-sub">
+                        {% if yolo_available %}YOLO ACTIVE — auto-crops 4 body
+                        parts{% else %}YOLO OFFLINE — manual images required{%
+                        endif %}
+                    </div>
+                </div>
+                <div class="section-body">
+                    {% if not yolo_available %}
+                    <div
+                        style="
+                            padding: 14px 16px;
+                            border-radius: 8px;
+                            background: rgba(245, 158, 11, 0.06);
+                            border: 1px solid rgba(245, 158, 11, 0.2);
+                            font-family: var(--mono);
+                            font-size: 0.76rem;
+                            color: var(--warn);
+                            margin-bottom: 16px;
+                        ">
+                        ⚠ YOLO model (models/best.pt) is not loaded. Video input
+                        is disabled — use manual image uploads below.
+                    </div>
+                    {% endif %}
+
+                    <div class="video-layout">
+                        <!-- Stored videos list -->
+                        <div class="video-list-panel">
+                            <div class="panel-label">
+                                Stored Videos — /videos
+                            </div>
+                            <div class="video-list" id="video-list">
+                                {% if videos %} {% for v in videos %}
+                                <div
+                                    class="video-item"
+                                    onclick="selectVideo('{{ v }}', this)"
+                                    id="vi-{{ loop.index }}">
+                                    <span class="video-icon">🎬</span>
+                                    <span class="video-name">{{ v }}</span>
+                                    <input
+                                        type="radio"
+                                        name="video_select"
+                                        class="video-radio"
+                                        value="{{ v }}"
+                                        id="vr-{{ loop.index }}" />
+                                </div>
+                                {% endfor %} {% else %}
+                                <div class="video-none-msg">
+                                    No videos stored in /videos yet. Upload one
+                                    →
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <div style="margin-top: 12px" class="inline-row">
+                                <button
+                                    class="btn btn-ghost"
+                                    onclick="clearVideoSelection()"
+                                    style="font-size: 0.78rem">
+                                    ✕ Clear selection
+                                </button>
+                                <span
+                                    class="text-muted"
+                                    id="selected-video-label"
+                                    >None selected</span
+                                >
+                            </div>
+                        </div>
+
+                        <!-- Upload new video -->
+                        <div class="video-upload-panel">
+                            <div class="panel-label">Upload New Video</div>
+                            <div class="upload-dropzone" id="video-dropzone">
+                                <input
+                                    type="file"
+                                    id="video-upload-input"
+                                    accept=".mp4,.avi,.mov,.mkv,.webm"
+                                    onchange="uploadVideo(this)" />
+                                <div class="dz-icon">📹</div>
+                                <div class="dz-text">
+                                    Drop video or click to browse
+                                </div>
+                                <div class="dz-hint">
+                                    MP4, AVI, MOV, MKV, WEBM
+                                </div>
+                            </div>
+                            <div class="upload-progress" id="upload-progress">
+                                ⏳ Uploading…
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hidden input carrying selected video filename to form -->
+                    <input
+                        type="hidden"
+                        id="video-filename-hidden"
+                        name="video_filename"
+                        value="" />
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════
+       STEP 4: MANUAL IMAGE UPLOADS
+  ════════════════════════════════════ -->
+            <div class="section-card">
+                <div class="section-head">
+                    <div class="step-num">4</div>
+                    <div class="section-title">Body Part Images</div>
+                    <div class="section-sub">
+                        YOLO auto-fills — upload manually as fallback
+                    </div>
+                </div>
+                <div class="section-body">
+                    <div class="image-grid">
+                        <!-- Mouth -->
+                        <div class="img-card">
+                            <div class="img-card-head">
+                                <span class="img-card-title">Mouth</span>
+                                <span
+                                    class="img-source-badge none"
+                                    id="badge-mouth"
+                                    >NONE</span
+                                >
+                            </div>
+                            <div class="img-upload-zone">
+                                <input
+                                    type="file"
+                                    name="mouth"
+                                    id="img-mouth"
+                                    accept="image/*"
+                                    onchange="previewImage('mouth', this)" />
+                                <div class="img-upload-overlay">📷</div>
+                                <div id="preview-mouth">
+                                    <div class="img-placeholder">
+                                        <span class="img-placeholder-icon"
+                                            >👄</span
+                                        >
+                                        <span>Click to upload</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Leg / Hoof -->
+                        <div class="img-card">
+                            <div class="img-card-head">
+                                <span class="img-card-title">Leg / Hoof</span>
+                                <span
+                                    class="img-source-badge none"
+                                    id="badge-leg"
+                                    >NONE</span
+                                >
+                            </div>
+                            <div class="img-upload-zone">
+                                <input
+                                    type="file"
+                                    name="hoof"
+                                    id="img-leg"
+                                    accept="image/*"
+                                    onchange="previewImage('leg', this)" />
+                                <div class="img-upload-overlay">📷</div>
+                                <div id="preview-leg">
+                                    <div class="img-placeholder">
+                                        <span class="img-placeholder-icon"
+                                            >🦵</span
+                                        >
+                                        <span>Click to upload</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Udder / Teat -->
+                        <div class="img-card">
+                            <div class="img-card-head">
+                                <span class="img-card-title">Udder / Teat</span>
+                                <span
+                                    class="img-source-badge none"
+                                    id="badge-udder"
+                                    >NONE</span
+                                >
+                            </div>
+                            <div class="img-upload-zone">
+                                <input
+                                    type="file"
+                                    name="udder"
+                                    id="img-udder"
+                                    accept="image/*"
+                                    onchange="previewImage('udder', this)" />
+                                <div class="img-upload-overlay">📷</div>
+                                <div id="preview-udder">
+                                    <div class="img-placeholder">
+                                        <span class="img-placeholder-icon"
+                                            >🐄</span
+                                        >
+                                        <span>Click to upload</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Body -->
+                        <div class="img-card">
+                            <div class="img-card-head">
+                                <span class="img-card-title">Body</span>
+                                <span
+                                    class="img-source-badge none"
+                                    id="badge-body"
+                                    >NONE</span
+                                >
+                            </div>
+                            <div class="img-upload-zone">
+                                <input
+                                    type="file"
+                                    name="body"
+                                    id="img-body"
+                                    accept="image/*"
+                                    onchange="previewImage('body', this)" />
+                                <div class="img-upload-overlay">📷</div>
+                                <div id="preview-body">
+                                    <div class="img-placeholder">
+                                        <span class="img-placeholder-icon"
+                                            >🫁</span
+                                        >
+                                        <span>Click to upload</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if animal_type == 'cow' %}
+                        <!-- Eye -->
+                        <div class="img-card">
+                            <div class="img-card-head">
+                                <span class="img-card-title">Eye</span>
+                                <span
+                                    class="img-source-badge none"
+                                    id="badge-eye"
+                                    >NONE</span
+                                >
+                            </div>
+                            <div class="img-upload-zone">
+                                <input
+                                    type="file"
+                                    name="eye"
+                                    id="img-eye"
+                                    accept="image/*"
+                                    onchange="previewImage('eye', this)" />
+                                <div class="img-upload-overlay">📷</div>
+                                <div id="preview-eye">
+                                    <div class="img-placeholder">
+                                        <span class="img-placeholder-icon"
+                                            >👁️</span
+                                        >
+                                        <span>Click to upload</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════
+       PREDICT BUTTON
+  ════════════════════════════════════ -->
+            <div class="predict-area">
+                <div class="predict-warning" id="missing-warn">
+                    <span class="pw-icon">⚠</span>
+                    <span class="pw-text" id="missing-warn-text"></span>
+                </div>
+                <button
+                    class="btn-predict"
+                    id="predict-btn"
+                    onclick="runPrediction()">
+                    <span>🧬</span>
+                    <span id="predict-btn-text">Run Prediction</span>
+                </button>
+                <div class="spinner-wrap" id="predict-spinner">
+                    <div class="spinner"></div>
+                    <span id="predict-spinner-msg"
+                        >Running Bovis{% if animal_type == 'cow' %}TechNet{% else %}CalfNet{% endif %} inference.</span
+                    >
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════
+       STEP 5: RESULTS
+  ════════════════════════════════════ -->
+            <div class="results-section" id="results-section">
+                <div class="section-card">
+                    <div class="section-head">
+                        <div class="step-num">✓</div>
+                        <div class="section-title">Prediction Result</div>
+                        <div class="section-sub" id="result-timestamp"></div>
+                    </div>
+                    <div class="section-body">
+                        <div class="result-hero">
+                            <!-- Label + Confidence -->
+                            <div
+                                class="result-label-card unknown"
+                                id="result-label-card">
+                                <span class="result-emoji" id="result-emoji"
+                                    >🔬</span
+                                >
+                                <div class="result-class" id="result-class">
+                                    —
+                                </div>
+                                <div class="result-conf-label">CONFIDENCE</div>
+                                <div class="result-confidence" id="result-conf">
+                                    —
+                                </div>
+                            </div>
+
+                            <!-- Class probabilities -->
+                            <div class="result-meta-card">
+                                <div class="meta-title">
+                                    Class Probabilities
+                                </div>
+                                <div
+                                    class="prob-bar-list"
+                                    id="prob-bar-list"></div>
+                            </div>
+                        </div>
+
+                        <!-- YOLO detected parts info -->
+                        <div
+                            class="yolo-detected"
+                            id="yolo-detected"
+                            style="display: none">
+                            <span style="color: var(--muted); font-size: 0.7rem"
+                                >YOLO detected:</span
+                            >
+                        </div>
+
+                        <!-- Body part images -->
+                        <div
+                            class="meta-title"
+                            style="margin-top: 20px; margin-bottom: 12px">
+                            Body Part Images Used
+                        </div>
+                        <div
+                            class="result-images-grid"
+                            id="result-images-grid"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- /page -->
+
+        <!-- TOAST -->
+        <div class="toast" id="toast"></div>
+
+        <script>
+            // ══════════════════════════════════════
+            // UTILITIES
+            // ══════════════════════════════════════
+            function toast(msg, type = "ok", dur = 3500) {
+                const el = document.getElementById("toast");
+                el.textContent = msg;
+                el.className = `toast ${type} show`;
+                clearTimeout(el._t);
+                el._t = setTimeout(() => el.classList.remove("show"), dur);
+            }
+
+            function setSpinner(id, visible, msg = "") {
+                const el = document.getElementById(id);
+                el.classList.toggle("visible", visible);
+                if (msg)
+                    el.querySelector("span") &&
+                        (el.querySelector("span:last-child").textContent = msg);
+            }
+
+            // ══════════════════════════════════════
+            // ACC MAG — live update
+            // ══════════════════════════════════════
+            function updateAccMag() {
+                const x =
+                    parseFloat(document.getElementById("f-xa").value) || 0;
+                const y =
+                    parseFloat(document.getElementById("f-ya").value) || 0;
+                const z =
+                    parseFloat(document.getElementById("f-za").value) || 0;
+                const mag = Math.sqrt(x * x + y * y + z * z);
+                document.getElementById("acc-mag-val").textContent =
+                    x || y || z ? mag.toFixed(4) : "—";
+            }
+
+            // ══════════════════════════════════════
+            // FETCH READINGS FROM GOOGLE SHEET
+            // ══════════════════════════════════════
+            async function fetchReadings() {
+                const cowId = document
+                    .getElementById("cow-id-input")
+                    .value.trim();
+                if (!cowId) {
+                    toast("Enter a Cow/Calf ID first", "err");
+                    return;
+                }
+
+                setSpinner("fetch-spinner", true);
+                document.getElementById("readings-table-wrap").style.display =
+                    "none";
+
+                try {
+                    const res = await fetch(
+                        `/api/fetch-readings?cow_id=${encodeURIComponent(cowId)}`,
+                    );
+                    const data = await res.json();
+
+                    if (!res.ok) {
+                        toast(data.error || "Fetch failed", "err", 5000);
+                        return;
+                    }
+
+                    const readings = data.readings || data; // support both wrapper and raw array
+                    if (!Array.isArray(readings) || readings.length === 0) {
+                        toast(`No readings found for ID: ${cowId}`, "err");
+                        return;
+                    }
+
+                    renderReadingsTable(readings);
+                    toast(`${readings.length} reading(s) fetched`, "ok");
+                } catch (e) {
+                    toast("Network error: " + e.message, "err");
+                } finally {
+                    setSpinner("fetch-spinner", false);
+                }
+            }
+
+            function renderReadingsTable(rows) {
+                const tbody = document.getElementById("readings-tbody");
+                tbody.innerHTML = "";
+
+                rows.forEach((r, i) => {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+      <td><button class="select-row-btn" onclick="autofillForm(${i})">Select</button></td>
+      <td>${r.timestamp ?? "—"}</td>
+      <td>${r.temperature ?? "—"}</td>
+      <td>${r.heart_rate ?? "—"}</td>
+      <td>${r.acc_x ?? "—"}</td>
+      <td>${r.acc_y ?? "—"}</td>
+      <td>${r.acc_z ?? "—"}</td>
+      <td>${r.spo2 ?? "—"}</td>
+      <td>${r.health ?? "—"}</td>
+    `;
+                    tbody.appendChild(tr);
+                });
+
+                // Store for autofill
+                window._fetchedReadings = rows;
+
+                const wrap = document.getElementById("readings-table-wrap");
+                wrap.style.display = "block";
+            }
+
+            function autofillForm(idx) {
+                const r = window._fetchedReadings[idx];
+                if (!r) return;
+
+                const map = {
+                    "f-temp": r["temperature"],
+                    "f-hr": r["heart_rate"],
+                    "f-xa": r["acc_x"],
+                    "f-ya": r["acc_y"],
+                    "f-za": r["acc_z"],
+                    "f-spo2": r["spo2"],
+                };
+
+                for (const [id, val] of Object.entries(map)) {
+                    const el = document.getElementById(id);
+                    if (el && val !== undefined && val !== null) {
+                        el.value = val;
+                        el.classList.add("autofilled");
+                        setTimeout(
+                            () => el.classList.remove("autofilled"),
+                            1500,
+                        );
+                    }
+                }
+
+                updateAccMag();
+
+                // Highlight selected row button
+                document.querySelectorAll(".select-row-btn").forEach((b, i) => {
+                    b.classList.toggle("selected", i === idx);
+                    b.textContent = i === idx ? "✓ Selected" : "Select";
+                });
+
+                toast("Form autofilled from row " + (idx + 1), "ok");
+            }
+
+            // ══════════════════════════════════════
+            // VIDEO SELECTION
+            // ══════════════════════════════════════
+            function selectVideo(filename, itemEl) {
+                document
+                    .querySelectorAll(".video-item")
+                    .forEach((el) => el.classList.remove("selected"));
+                itemEl.classList.add("selected");
+                itemEl.querySelector("input[type=radio]").checked = true;
+                document.getElementById("video-filename-hidden").value =
+                    filename;
+                document.getElementById("selected-video-label").textContent =
+                    `▶ ${filename}`;
+                toast(`Video selected: ${filename}`, "ok");
+            }
+
+            function clearVideoSelection() {
+                document
+                    .querySelectorAll(".video-item")
+                    .forEach((el) => el.classList.remove("selected"));
+                document
+                    .querySelectorAll(".video-item input[type=radio]")
+                    .forEach((r) => (r.checked = false));
+                document.getElementById("video-filename-hidden").value = "";
+                document.getElementById("selected-video-label").textContent =
+                    "None selected";
+            }
+
+            // ══════════════════════════════════════
+            // VIDEO UPLOAD
+            // ══════════════════════════════════════
+            async function uploadVideo(input) {
+                if (!input.files[0]) return;
+                const file = input.files[0];
+                const progEl = document.getElementById("upload-progress");
+                progEl.style.display = "block";
+                progEl.textContent = `⏳ Uploading ${file.name}…`;
+
+                const fd = new FormData();
+                fd.append("video", file);
+
+                try {
+                    const res = await fetch("/api/upload-video", {
+                        method: "POST",
+                        body: fd,
+                    });
+                    const data = await res.json();
+
+                    if (!res.ok) {
+                        toast(data.error || "Upload failed", "err");
+                        progEl.textContent = "❌ Upload failed";
+                        return;
+                    }
+
+                    progEl.textContent = `✅ ${data.filename} uploaded`;
+                    toast(`Video uploaded: ${data.filename}`, "ok");
+
+                    // Add to list dynamically
+                    addVideoToList(data.filename);
+                } catch (e) {
+                    progEl.textContent = "❌ Network error";
+                    toast("Upload error: " + e.message, "err");
+                }
+            }
+
+            function addVideoToList(filename) {
+                const list = document.getElementById("video-list");
+                // Remove the "no videos" placeholder if present
+                const placeholder = list.querySelector(".video-none-msg");
+                if (placeholder) placeholder.remove();
+
+                const idx = Date.now();
+                const div = document.createElement("div");
+                div.className = "video-item";
+                div.id = `vi-${idx}`;
+                div.onclick = () => selectVideo(filename, div);
+                div.innerHTML = `
+    <span class="video-icon">🎬</span>
+    <span class="video-name">${filename}</span>
+    <input type="radio" name="video_select" class="video-radio" value="${filename}"/>
+  `;
+                list.appendChild(div);
+                // Auto-select the newly uploaded video
+                selectVideo(filename, div);
+            }
+
+            // Drag & drop on dropzone
+            document.addEventListener("DOMContentLoaded", () => {
+                const dz = document.getElementById("video-dropzone");
+                dz.addEventListener("dragover", (e) => {
+                    e.preventDefault();
+                    dz.classList.add("dragover");
+                });
+                dz.addEventListener("dragleave", () =>
+                    dz.classList.remove("dragover"),
+                );
+                dz.addEventListener("drop", (e) => {
+                    e.preventDefault();
+                    dz.classList.remove("dragover");
+                    const fi = document.getElementById("video-upload-input");
+                    fi.files = e.dataTransfer.files;
+                    if (fi.files[0]) uploadVideo(fi);
+                });
+            });
+
+            // ══════════════════════════════════════
+            // IMAGE PREVIEW
+            // ══════════════════════════════════════
+            const partBadgeMap = {
+                mouth: "badge-mouth",
+                leg: "badge-leg",
+                udder: "badge-udder",
+                body: "badge-body",
+                eye: "badge-eye",
+            };
+
+            function previewImage(part, input) {
+                if (!input.files[0]) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const wrap = document.getElementById(`preview-${part}`);
+                    wrap.innerHTML = `<img src="${e.target.result}" class="img-preview" alt="${part}"/>`;
+                    const badge = document.getElementById(partBadgeMap[part]);
+                    badge.textContent = "MANUAL";
+                    badge.className = "img-source-badge manual";
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+
+            // ══════════════════════════════════════
+            // PREDICTION
+            // ══════════════════════════════════════
+            async function runPrediction() {
+                // -----------------------------
+                // 1. Validation
+                // -----------------------------
+                const fields = [
+                    "f-temp",
+                    "f-hr",
+                    "f-xa",
+                    "f-ya",
+                    "f-za",
+                    "f-spo2",
+                ];
+                const missing = fields.filter(
+                    (id) => document.getElementById(id).value.trim() === "",
+                );
+
+                const warnEl = document.getElementById("missing-warn");
+                const warnTxt = document.getElementById("missing-warn-text");
+
+                if (missing.length > 0) {
+                    const names = {
+                        "f-temp": "Temperature",
+                        "f-hr": "Heart Rate",
+                        "f-xa": "X Acc",
+                        "f-ya": "Y Acc",
+                        "f-za": "Z Acc",
+                        "f-spo2": "SpO₂",
+                    };
+                    warnTxt.textContent = `Missing sensor fields: ${missing.map((m) => names[m]).join(", ")}`;
+                    warnEl.classList.add("visible");
+                    return;
+                }
+                warnEl.classList.remove("visible");
+
+                // -----------------------------
+                // 2. Build FormData (OUTSIDE try)
+                // -----------------------------
+                const fd = new FormData();
+
+                fd.append(
+                    "temperature",
+                    document.getElementById("f-temp").value,
+                );
+                fd.append("heart_rate", document.getElementById("f-hr").value);
+                fd.append("x_acc", document.getElementById("f-xa").value);
+                fd.append("y_acc", document.getElementById("f-ya").value);
+                fd.append("z_acc", document.getElementById("f-za").value);
+                fd.append("spo2", document.getElementById("f-spo2").value);
+                fd.append(
+                    "video_filename",
+                    document.getElementById("video-filename-hidden").value,
+                );
+
+                fd.append("animal_type", currentAnimalType);
+
+                // Manual images
+                const imgIds = {
+                    mouth: "img-mouth",
+                    hoof: "img-leg",
+                    udder: "img-udder",
+                    body: "img-body",
+                    eye: "img-eye",
+                };
+
+                for (const [field, inputId] of Object.entries(imgIds)) {
+                    const el = document.getElementById(inputId);
+                    if (el && el.files[0]) {
+                        fd.append(field, el.files[0]);
+                    }
+                }
+
+                // -----------------------------
+                // 3. UI + Request (WITH TIMEOUT)
+                // -----------------------------
+                const btn = document.getElementById("predict-btn");
+                const btnText = document.getElementById("predict-btn-text");
+
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 300000); // 45s hard timeout
+
+                try {
+                    btn.disabled = true;
+                    btnText.textContent = "Running…";
+                    setSpinner(
+                        "predict-spinner",
+                        true,
+                        "Running Bovis{% if animal_type == 'cow' %}TechNet{% else %}CalfNet{% endif %} inference.",
+                    );
+                    document
+                        .getElementById("results-section")
+                        .classList.remove("visible");
+
+                    const res = await fetch("/api/predict", {
+                        method: "POST",
+                        body: fd,
+                        signal: controller.signal,
+                    });
+
+                    clearTimeout(timeout);
+
+                    const data = await res.json();
+
+                    if (!res.ok) {
+                        toast(data.error || "Prediction failed", "err", 6000);
+                        return;
+                    }
+
+                    renderResults(data);
+
+                    document
+                        .getElementById("results-section")
+                        .classList.add("visible");
+                    document.getElementById("results-section").scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                    });
+
+                    toast(
+                        `Predicted: ${data.predicted_label} (${data.confidence}%)`,
+                        "ok",
+                        5000,
+                    );
+                } catch (e) {
+                    if (e.name === "AbortError") {
+                        toast(
+                            "Request timed out (likely slow video processing)",
+                            "err",
+                            6000,
+                        );
+                    } else {
+                        toast("Network error: " + e.message, "err");
+                    }
+                } finally {
+                    clearTimeout(timeout);
+                    btn.disabled = false;
+                    btnText.textContent = "Run Prediction";
+                    setSpinner("predict-spinner", false);
+                }
+            }
+
+            function renderResults(data) {
+                // ── Label card ──
+                const card = document.getElementById("result-label-card");
+                const cls = (data.predicted_label || "").toLowerCase();
+                const isOk = cls === "healthy";
+                const isDis = !isOk && cls !== "";
+
+                card.className = `result-label-card ${isOk ? "healthy" : isDis ? "unhealthy" : "unknown"}`;
+                document.getElementById("result-emoji").textContent = isOk
+                    ? "✅"
+                    : isDis
+                      ? "🚨"
+                      : "🔬";
+                document.getElementById("result-class").textContent =
+                    data.predicted_label;
+                document.getElementById("result-conf").textContent =
+                    data.confidence + "%";
+
+                // ── Timestamp ──
+                document.getElementById("result-timestamp").textContent =
+                    new Date().toLocaleString();
+
+                // ── Probability bars ──
+                const probWrap = document.getElementById("prob-bar-list");
+                probWrap.innerHTML = "";
+                const probs = data.class_probabilities || {};
+                const sorted = Object.entries(probs).sort(
+                    (a, b) => b[1] - a[1],
+                );
+                const topCls = sorted[0]?.[0];
+
+                sorted.forEach(([cls, pct]) => {
+                    const isTop = cls === topCls;
+                    const div = document.createElement("div");
+                    div.className = "prob-row";
+                    div.innerHTML = `
+      <div class="prob-row-head">
+        <span class="prob-class">${cls}</span>
+        <span class="prob-pct">${pct.toFixed(1)}%</span>
+      </div>
+      <div class="prob-bar-bg">
+        <div class="prob-bar-fill ${isTop ? "top" : "other"}"
+             style="width:0%" data-target="${pct}"></div>
+      </div>
+    `;
+                    probWrap.appendChild(div);
+                });
+                // Animate bars
+                requestAnimationFrame(() => {
+                    document
+                        .querySelectorAll(".prob-bar-fill")
+                        .forEach((bar) => {
+                            bar.style.width = bar.dataset.target + "%";
+                        });
+                });
+
+                // ── YOLO detected parts ──
+                const yoloParts = data.yolo_detected_parts || [];
+                const yoloBanner = document.getElementById("yolo-detected");
+                if (yoloParts.length > 0) {
+                    yoloBanner.style.display = "flex";
+                    yoloBanner.innerHTML = `<span style="color:var(--muted);font-size:0.7rem;">YOLO detected:</span>`;
+                    yoloParts.forEach((p) => {
+                        const tag = document.createElement("span");
+                        tag.className = "yolo-tag";
+                        tag.textContent = p
+                            .replace("_image", "")
+                            .replace("_", " ");
+                        yoloBanner.appendChild(tag);
+                    });
+                } else {
+                    yoloBanner.style.display = "none";
+                }
+
+                // ── Body part images ──
+                const grid = document.getElementById("result-images-grid");
+                grid.innerHTML = "";
+                const partMeta = {
+                    mouth: { label: "Mouth", icon: "👄" },
+                    hoof: { label: "Leg / Hoof", icon: "🦵" },
+                    udder: { label: "Udder / Teat", icon: "🐄" },
+                    body: { label: "Body", icon: "🫁" },
+                };
+                if ("{{ animal_type }}" === "cow") {
+                    partMeta.eye = { label: "Eye", icon: "👁️" };
+                }
+
+                const imgs = data.body_part_images || {};
+                for (const [col, meta] of Object.entries(partMeta)) {
+                    const info = imgs[col];
+                    const card = document.createElement("div");
+                    card.className = "result-img-card";
+
+                    const srcLabel =
+                        !info || info.source === "missing"
+                            ? '<span class="img-source-badge none">MISSING</span>'
+                            : info.source === "yolo"
+                              ? '<span class="img-source-badge yolo">YOLO</span>'
+                              : '<span class="img-source-badge manual">MANUAL</span>';
+
+                    const imgHtml =
+                        info && info.image
+                            ? `<img src="data:image/jpeg;base64,${info.image}" alt="${meta.label}"/>`
+                            : `<div class="result-img-missing">${meta.icon}<br/><span>No image</span></div>`;
+
+                    card.innerHTML = `
+      ${imgHtml}
+      <div class="result-img-label">
+        <span class="result-img-name">${meta.label}</span>
+        ${srcLabel}
+      </div>
+    `;
+                    grid.appendChild(card);
+                }
+            }
+
+            // ══════════════════════════════════════
+            // DIAGNOSTICS SYSTEM SWITCHER DYNAMICS
+            // ══════════════════════════════════════
+            let currentAnimalType = "{{ animal_type | default('calf') }}";
+
+            function switchDiagnosticsMode(mode) {
+                if (mode === currentAnimalType) return;
+                currentAnimalType = mode;
+                
+                const calfBtn = document.getElementById("mode-calf-btn");
+                const cowBtn = document.getElementById("mode-cow-btn");
+                const modelBadge = document.getElementById("model-badge-text");
+
+                if (mode === "calf") {
+                    calfBtn.className = "px-4 py-2 text-xs font-bold shadow-sm transition-all duration-200 flex items-center gap-1.5 border border-slate-200 bg-white text-emerald-700 rounded-lg";
+                    cowBtn.className = "px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all duration-200 flex items-center gap-1.5 border border-transparent bg-transparent rounded-lg";
+                    
+                    if (modelBadge) {
+                        modelBadge.textContent = "BovisCalfNet";
+                    }
+                } else {
+                    cowBtn.className = "px-4 py-2 text-xs font-bold shadow-sm transition-all duration-200 flex items-center gap-1.5 border border-slate-200 bg-white text-emerald-700 rounded-lg";
+                    calfBtn.className = "px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all duration-200 flex items-center gap-1.5 border border-transparent bg-transparent rounded-lg";
+                    
+                    if (modelBadge) {
+                        modelBadge.textContent = "BovisTechNet";
+                    }
+                }
+                
+                toast(`Switched active diagnostics to ${mode === 'cow' ? 'Cow (BovisTechNet)' : 'Calf (BovisCalfNet)'} System`, "ok");
+            }
+
+            function initDiagnosticsMode() {
+                const calfBtn = document.getElementById("mode-calf-btn");
+                const cowBtn = document.getElementById("mode-cow-btn");
+                
+                if (currentAnimalType === "calf") {
+                    calfBtn.className = "px-4 py-2 text-xs font-bold shadow-sm transition-all duration-200 flex items-center gap-1.5 border border-slate-200 bg-white text-emerald-700 rounded-lg";
+                    cowBtn.className = "px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all duration-200 flex items-center gap-1.5 border border-transparent bg-transparent rounded-lg";
+                } else {
+                    cowBtn.className = "px-4 py-2 text-xs font-bold shadow-sm transition-all duration-200 flex items-center gap-1.5 border border-slate-200 bg-white text-emerald-700 rounded-lg";
+                    calfBtn.className = "px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all duration-200 flex items-center gap-1.5 border border-transparent bg-transparent rounded-lg";
+                }
+            }
+
+            // ══════════════════════════════════════
+            // INIT
+            // ══════════════════════════════════════
+            document.addEventListener("DOMContentLoaded", () => {
+                updateAccMag();
+                initDiagnosticsMode();
+
+                // ID typed auto-switcher listener
+                const input = document.getElementById("cow-id-input");
+                if (input) {
+                    input.addEventListener("input", (e) => {
+                        const val = e.target.value.toLowerCase().trim();
+                        if (val.startsWith("cow-")) {
+                            switchDiagnosticsMode("cow");
+                        } else if (val.startsWith("calf-")) {
+                            switchDiagnosticsMode("calf");
+                        }
+                    });
+                }
+            });
+        </script>
+{% endblock %}
